@@ -3,7 +3,7 @@ const Admin = require("../models/Admin")
 
 const adminAuth = async (req, res, next) => {
   // Get token from header
-  const token = req.header("Authorization")?.replace("Bearer ", "")
+  const token = req.get("Authorization")?.match(/^Bearer (\S+)$/)?.[1]
 
   if (!token) {
     return res.status(401).json({ msg: "No token, authorization denied" })
@@ -11,7 +11,8 @@ const adminAuth = async (req, res, next) => {
 
   try {
     // Verify token
-    const decoded = jwt.verify(token, process.env.JWT_SECRET)
+    const decoded = jwt.verify(token, process.env.JWT_SECRET, { algorithms:["HS256"] })
+    if (!decoded.admin?.id) return res.sendStatus(401)
 
     // Check if admin exists and is active
     const admin = await Admin.findById(decoded.admin.id)
@@ -20,7 +21,7 @@ const adminAuth = async (req, res, next) => {
     }
 
     // Add admin info to request
-    req.admin = decoded.admin
+    req.admin = { ...decoded.admin, id: admin.id, email: admin.email, role: admin.role }
     next()
   } catch (err) {
     console.error("Admin auth error:", err.message)
