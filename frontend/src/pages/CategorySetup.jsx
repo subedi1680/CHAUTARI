@@ -1,5 +1,7 @@
 "use client"
 
+import { API_BASE_URL } from "../config"
+
 import { useState, useContext, useEffect } from "react"
 import { useNavigate } from "react-router-dom"
 import UserContext from "../components/UserContext"
@@ -20,7 +22,7 @@ const CategorySetup = () => {
 
     const fetchUserData = async () => {
       try {
-        const response = await fetch(`http://localhost:5000/api/users/${userId}`, {
+        const response = await fetch(`${API_BASE_URL}/api/users/${userId}`, {
           headers: { Authorization: `Bearer ${token}` },
         })
         const user = await response.json()
@@ -70,7 +72,7 @@ const CategorySetup = () => {
 
     try {
       // Send the updated categories and mark category setup as completed in the database
-      const response = await fetch(`http://localhost:5000/api/users/${userId}/categories`, {
+      const response = await fetch(`${API_BASE_URL}/api/users/${userId}/categories`, {
         method: "PUT",
         headers: {
           "Content-Type": "application/json",

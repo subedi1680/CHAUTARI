@@ -1,5 +1,7 @@
 "use client"
 
+import { API_BASE_URL } from "../config"
+
 import { useState } from "react"
 import { useNavigate, Link } from "react-router-dom"
 import "bootstrap-icons/font/bootstrap-icons.css"
@@ -107,7 +109,7 @@ function Register() {
 
     try {
       // Send OTP to the email
-      const response = await fetch("http://localhost:5000/api/auth/send-otp", {
+      const response = await fetch(`${API_BASE_URL}/api/auth/send-otp`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -139,7 +141,7 @@ function Register() {
 
     try {
       // Verify OTP
-      const verifyResponse = await fetch("http://localhost:5000/api/auth/verify-otp", {
+      const verifyResponse = await fetch(`${API_BASE_URL}/api/auth/verify-otp`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -158,7 +160,7 @@ function Register() {
       const formattedDOB = `${formData.year}-${formData.month.padStart(2, "0")}-${formData.day.padStart(2, "0")}`
 
       // Register the user
-      const registerResponse = await fetch("http://localhost:5000/api/auth/register", {
+      const registerResponse = await fetch(`${API_BASE_URL}/api/auth/register`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

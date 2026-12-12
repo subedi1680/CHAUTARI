@@ -35,6 +35,10 @@ import "bootstrap/dist/js/bootstrap.bundle.min.js"
 import "bootstrap-icons/font/bootstrap-icons.css"
 import "./App.css"
 
+import GuestLogin from "./pages/GuestLogin"
+
+const guest = import.meta.env.VITE_PORTFOLIO_GUEST === "true"
+
 function App() {
   return (
     <UserProvider>
@@ -42,7 +46,16 @@ function App() {
         <div className="app-container">
           <Header />
           <main className="main-content">
-            <Routes>
+            {guest ? (
+              <Routes>
+                <Route path="/" element={<LandingPage />} />
+                <Route path="/post/:postId" element={<PostDetails />} />
+                <Route element={<ProtectedRoute />}>
+                  <Route path="/home" element={<Home />} />
+                </Route>
+                <Route path="*" element={<GuestLogin />} />
+              </Routes>
+            ) : <Routes>
               {/* Public routes */}
               <Route path="/" element={<LandingPage />} />
               <Route path="/login" element={<Login />} />
@@ -75,7 +88,7 @@ function App() {
               <Route element={<AdminProtectedRoute superAdminOnly={true} />}>
                 <Route path="/admin/settings" element={<AdminSettings />} />
               </Route>
-            </Routes>
+            </Routes>}
           </main>
         </div>
       </Router>

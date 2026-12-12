@@ -309,7 +309,7 @@ const Header = () => {
                     Home
                   </Link>
                 </li>
-                <li className="nav-item">
+                {!(import.meta.env.VITE_PORTFOLIO_GUEST === "true") && <li className="nav-item">
                   <Link
                     className={`nav-link ${location.pathname === "/create-post" ? "active" : ""}`}
                     to="/create-post"
@@ -317,7 +317,7 @@ const Header = () => {
                     <i className="bi bi-plus-circle me-2"></i>
                     Create Post
                   </Link>
-                </li>
+                </li>}
                 {isAdmin && (
                   <li className="nav-item">
                     <Link className="nav-link" to="/admin/dashboard">
@@ -479,7 +479,7 @@ const Header = () => {
               ) : (
                 <Link to="/login" className="btn btn-primary btn-hover-effect">
                   <i className="bi bi-box-arrow-in-right me-2"></i>
-                  Login
+                  {import.meta.env.VITE_PORTFOLIO_GUEST === "true" ? "Guest access" : "Login"}
                 </Link>
               )}
             </div>

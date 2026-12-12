@@ -52,12 +52,12 @@ const LandingPage = () => {
                     <>
                       <Link to="/register" className="btn btn-primary btn-lg rounded-pill px-4 fw-medium">
                         <i className="bi bi-person-plus me-2"></i>
-                        Sign Up Free
+                        {import.meta.env.VITE_PORTFOLIO_GUEST === "true" ? "Explore as guest" : "Sign Up Free"}
                       </Link>
-                      <Link to="/login" className="btn btn-secondary btn-lg rounded-pill px-4 fw-medium">
+                      {!(import.meta.env.VITE_PORTFOLIO_GUEST === "true") && <Link to="/login" className="btn btn-secondary btn-lg rounded-pill px-4 fw-medium">
                         <i className="bi bi-box-arrow-in-right me-2"></i>
                         Log In
-                      </Link>
+                      </Link>}
                     </>
                   )}
                 </div>
@@ -184,11 +184,11 @@ const LandingPage = () => {
                     ) : (
                       <>
                         <Link to="/register" className="btn btn-primary btn-lg rounded-pill px-5 fw-medium">
-                          Sign Up Now
+                          {import.meta.env.VITE_PORTFOLIO_GUEST === "true" ? "Explore as guest" : "Sign Up Now"}
                         </Link>
-                        <Link to="/login" className="btn btn-secondary btn-lg rounded-pill px-5 fw-medium">
+                        {!(import.meta.env.VITE_PORTFOLIO_GUEST === "true") && <Link to="/login" className="btn btn-secondary btn-lg rounded-pill px-5 fw-medium">
                           Log In
-                        </Link>
+                        </Link>}
                       </>
                     )}
                   </div>
