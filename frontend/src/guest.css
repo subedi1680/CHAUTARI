@@ -1,0 +1,47 @@
+*{box-sizing:border-box}
+body{--green:#145745;--line:#e3e6de;margin:0;background:#f7f8f4;color:#1d342e;font:16px/1.6 system-ui,sans-serif}
+button,input{font:inherit;background:none;color:inherit;cursor:pointer;padding:0;border:none}
+button,a,label,nav,nav span,.author,.heading,.actions{display:flex;gap:10px;align-items:center}
+button,a{font-size:14px;font-weight:600;text-decoration:none;color:var(--green);transition:background .25s,color .25s}
+input{width:100%;cursor:text;outline:none}
+:focus-visible,label:focus-within{outline:3px solid #439e84;outline-offset:3px}
+p,h1,h2,h3{margin:0}
+header{background:#fff;border-bottom:1px solid var(--line)}
+nav,main{width:min(1080px,91%);margin:auto}
+nav,.heading{justify-content:space-between}
+nav{min-height:78px;gap:20px}
+.logo{font-size:21px;letter-spacing:.035em;font-weight:850}
+.logo i{font-size:26px}
+nav span{gap:8px;font-size:15px;font-weight:600}
+nav span i{font-size:20px}
+label{background:#f3f5f1;border-radius:99px;width:min(48%,415px);padding:10px 18px;color:#576862;font-size:15px}
+.welcome{background:#e0efe6 url('/hills.svg') right bottom/auto 100% no-repeat;padding:59px 4.5%;margin:32px 0 39px;border-radius:23px}
+h1,h3{font-family:Georgia,serif;line-height:1.2;letter-spacing:-.035em}
+h1{color:#134c43;font-size:clamp(35px,4vw,53px);margin-bottom:10px}
+p{color:#4f615b}
+.layout{display:grid;grid-template-columns:245px minmax(0,1fr);gap:5%;padding-bottom:56px}
+aside{position:sticky;top:25px;align-self:start}
+h2{font-size:21px;letter-spacing:-.035em}
+aside h2,.heading{margin-bottom:17px}
+.topics{display:grid;gap:6px}
+.topics button{padding:11px 15px;gap:14px;color:#445850;text-align:left;border-radius:11px;font-size:15px}
+.topics i{font-size:18px}
+button:hover,.actions button[aria-pressed=true],button[aria-expanded=true]{background:#e4f1e8;color:var(--green)}
+.topics button[aria-pressed=true]{color:white;background:var(--green)}
+aside p{font-size:14px;border-top:1px solid var(--line);margin-top:22px;padding:19px 10px}
+.heading span{font-size:14px;color:#586d65}
+article,.notice{background:white;border-radius:18px;padding:24px 28px 18px;margin-bottom:20px;border:1px solid var(--line);animation:arrive .45s both}
+.author{font-weight:650;font-size:15px}
+.avatar{width:36px;height:36px;display:grid;place-items:center;border-radius:50%;background:#d3ebde;color:#145745}
+article:nth-child(2n) .avatar{background:#f9e1c1;color:#8c441e}
+.category{margin-left:auto;font-weight:550;font-size:13px;background:#f0f5ef;padding:4px 12px;border-radius:20px}
+h3{font-size:clamp(23px,2vw,29px);margin:19px 0 9px}
+.actions{border-top:1px solid var(--line);margin-top:20px;padding-top:12px;flex-wrap:wrap}
+.actions button{padding:8px 11px;color:#53675f;gap:7px;border-radius:9px}
+.actions button:last-child{margin-left:auto}
+.replies{background:#f5f7f4;padding:16px 20px;margin-top:14px;border-radius:12px;font-size:15px}
+@keyframes arrive{from{opacity:0;transform:translateY(8px)}}
+@media(max-width:1020px){.welcome{background-size:49% auto}.layout{grid-template-columns:210px minmax(0,1fr)}}
+@media(max-width:800px){.layout{display:block}aside{position:static}aside h2{display:none}.topics{display:flex;overflow:auto}.topics button{flex:none}aside p{padding:0;border:none;margin:12px 0 22px}.welcome{background-size:auto 126px;padding:30px 20px 123px;margin:20px 0}.welcome p{max-width:290px}}
+@media(max-width:610px){nav{flex-wrap:wrap;gap:10px;padding:14px 0}label{order:1;width:100%}article{padding:19px 16px 13px}.category{font-size:12px;padding:5px 9px}.actions{gap:1px}.actions button{font-size:13px;padding:7px;gap:5px}.logo{font-size:19px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}

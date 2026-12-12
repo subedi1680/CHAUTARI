@@ -5,7 +5,7 @@ const User = require('./models/User')
 const Post = require('./models/Post')
 const Comment = require('./models/Comment')
 
-const local = 'mongodb://127.0.0.1:27019/chautari_guest'
+const local = `mongodb://127.0.0.1:${process.env.GUEST_DB_PORT || '27019'}/chautari_guest`
 const threads = [
   ['Travel & Places', 'Where do you watch the sunrise in Pokhara?', 'I’m planning an early walk this weekend. Which viewpoint would you recommend?', 'Sarangkot on a clear morning. Bring a warm layer!'],
   ['Technology', 'What did you build while learning React?', 'I started with a reading list and added a search box as it grew. What was your first project?', 'A little timetable for our class. It was a good way to learn how filters work.'],
@@ -32,18 +32,49 @@ async function seed(uri) {
 
 function install(app) {
   if (process.env.MONGO_URI !== local) throw new Error('Guest mode requires a temporary database')
-  app.post('/api/auth/guest', async (_req, res) => {
+  const schema = new mongoose.Schema({
+    guest: String, post: String, reaction: { type:String, enum:['like','dislike'] },
+    expires: { type:Date, expires:0 }
+  })
+  schema.index({guest:1,post:1},{unique:true})
+  const Reaction = mongoose.model('GuestReaction', schema)
+  app.post('/api/auth/guest', (_req, res) => {
+    const user = { id: randomBytes(16).toString('hex'), username:'Guest' }
+    const token = jwt.sign({ user }, process.env.JWT_SECRET, { expiresIn:'1h', audience:'chautari-guest' })
+    res.json({ token, user })
+  })
+  app.use((req,res,next) => {
+    if (req.method === 'GET' && /^\/api\/(health|posts|posts\/[0-9a-f]{24}(\/comments)?)$/.test(req.path)) return next()
     try {
-      const guest = await User.findOne({ username: 'Guest' })
-      const user = { id: guest.id, username: guest.username, categorySetupCompleted: true }
-      const token = jwt.sign({ user }, process.env.JWT_SECRET, { expiresIn: '1h' })
-      res.set('Cache-Control', 'no-store').json({ token, user })
+      const auth = req.get('authorization')
+      if (!auth?.startsWith('Bearer ')) return res.sendStatus(401)
+      const decoded = jwt.verify(auth.slice(7), process.env.JWT_SECRET, {algorithms:['HS256'],audience:'chautari-guest'})
+      req.guest = decoded.user.id
+      req.expires = new Date(decoded.exp * 1000)
+      next()
+    } catch { res.sendStatus(401) }
+  })
+  app.get('/api/reactions', async (req,res) => {
+    try {
+      const data = await Reaction.find({guest:req.guest})
+      res.json(Object.fromEntries(data.map(r=>[r.post,r.reaction])))
     } catch { res.sendStatus(503) }
   })
-  app.use((req, res, next) => {
-    if (req.method === 'GET' && /^\/api\/(health|posts|users\/profile|users\/activity|comments|replies|notifications)(\/|$)/.test(req.path)) return next()
-    if (req.method === 'POST' && /^\/api\/posts\/[0-9a-f]{24}\/(like|dislike)$/.test(req.path)) return next()
-    res.status(403).json({ msg: 'Guests can read discussions and react to posts.' })
+  app.put('/api/reactions/:post', async (req,res) => {
+    const post = req.params.post
+    const reaction = req.body?.reaction
+    if (!/^[0-9a-f]{24}$/.test(post) || !['like','dislike',null].includes(reaction)) return res.sendStatus(400)
+    try {
+      if (!await Post.exists({_id:post,status:'approved'})) return res.sendStatus(404)
+      const filter = {guest:req.guest,post}
+      if (reaction === null) await Reaction.deleteOne(filter)
+      else await Reaction.updateOne(filter,{$set:{ reaction, expires:req.expires }},{upsert:true})
+      res.json({ reaction })
+    } catch { res.sendStatus(503) }
+  })
+  app.use((req,res,next) => {
+    if (req.method === 'GET' && /^\/api\/(health|posts|posts\/[0-9a-f]{24}(\/comments)?)$/.test(req.path)) return next()
+    res.status(403).json({msg:'Guests can read discussions and react privately.'})
   })
 }
 

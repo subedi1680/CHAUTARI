@@ -29,7 +29,6 @@ const AdminSchema = new mongoose.Schema(
 )
 
 // Add index for faster queries
-AdminSchema.index({ email: 1 })
 AdminSchema.index({ role: 1 })
 AdminSchema.index({ active: 1 })
 

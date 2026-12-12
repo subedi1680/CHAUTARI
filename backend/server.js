@@ -34,10 +34,16 @@ function startServer() {
   const app = express()
   const PORT = process.env.PORT || 5000
   const guest = process.env.PORTFOLIO_GUEST === "true"
-  const origin = guest ? /^https:\/\/[a-z0-9-]+\.vercel\.app$/ : process.env.FRONTEND_URL || "http://localhost:5173"
+  const origin = process.env.FRONTEND_URL || "http://localhost:5173"
 
   // Create HTTP server for socket.io
   const server = http.createServer(app)
+
+  app.disable("x-powered-by")
+  app.use((_req, res, next) => {
+    res.set({ "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'", "Referrer-Policy": "no-referrer" })
+    next()
+  })
 
   // Set up Socket.io
   const io = new Server(server, {
@@ -57,53 +63,26 @@ function startServer() {
   // Make io available globally
   global.io = io
 
-  // Set up Socket.io connection handling
-  io.on("connection", (socket) => {
-    console.log("New client connected:", socket.id)
-
-    // Get userId from query params
-    const userId = socket.handshake.query.userId
-
-    if (userId) {
-      // Join a room with the user's ID for private notifications
-      socket.join(userId)
-      console.log(`User ${userId} joined their private room`)
-
-      // Confirm connection to client
-      socket.emit("socketConnected", { userId, socketId: socket.id })
+  // Only the verified token may select a private notification room.
+  io.use((socket, next) => {
+    if (guest) return next(new Error("Unavailable in guest mode"))
+    const token = socket.handshake.auth?.token
+    if (!token) return next() // public feed only
+    try {
+      const identity = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ["HS256"] })
+      if (identity.admin?.id) socket.data.admin = true
+      else if (identity.user?.id) socket.data.userId = identity.user.id
+      else throw new Error()
+      next()
+    } catch {
+      next(new Error("Invalid session"))
     }
-
-    // Handle disconnection
-    socket.on("disconnect", () => {
-      console.log("Client disconnected:", socket.id)
-    })
-
-    // Check if this is an admin connection
-    const adminToken = socket.handshake.query.adminToken
-
-    if (adminToken) {
-      try {
-        // Verify admin token
-        const decoded = jwt.verify(adminToken, process.env.JWT_SECRET)
-        const adminId = decoded.admin.id
-
-        console.log(`Admin connected: ${adminId}`)
-
-        // Join admin room
-        socket.join("admins")
-
-        // Handle admin-specific events
-        socket.on("postStatusChanged", (data) => {
-          // Broadcast to all admins
-          io.to("admins").emit("postStatusChanged", data)
-        })
-
-        socket.on("disconnect", () => {
-          console.log(`Admin disconnected: ${adminId}`)
-        })
-      } catch (err) {
-        console.error("Invalid admin token:", err.message)
-      }
+  })
+  io.on("connection", socket => {
+    if (socket.data.admin) socket.join("admins")
+    if (socket.data.userId) {
+      socket.join(socket.data.userId)
+      socket.emit("socketConnected", { userId: socket.data.userId, socketId: socket.id })
     }
   })
 
@@ -140,23 +119,6 @@ function startServer() {
   app.use("/api/reports", reportRoutes) // Register report routes
   app.use("/api/admin/users", userManagementRoutes)
 
-  // Make sure the admin user management routes are properly registered
-  app.use("/api/admin/users", require("./routes/userManagementRoutes"))
-
-  // Test route for email configuration
-  app.get("/api/test-email", (req, res) => {
-    const emailConfig = {
-      service: process.env.EMAIL_SERVICE,
-      user: process.env.EMAIL_USER ? "Set" : "Not set",
-      password: process.env.EMAIL_PASSWORD ? "Set" : "Not set",
-    }
-
-    res.json({
-      message: "Email configuration status",
-      config: emailConfig,
-    })
-  })
-
   // Start server
-  server.listen(PORT, () => console.log(`✅ Server running on http://localhost:${PORT}`))
+  server.listen(PORT, process.env.BIND_HOST || "0.0.0.0", () => console.log(`✅ Server running on http://localhost:${PORT}`))
 }
