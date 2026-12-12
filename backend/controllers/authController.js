@@ -1,37 +1,11 @@
 const User = require("../models/User")
 const jwt = require("jsonwebtoken")
 const bcrypt = require("bcryptjs")
-const nodemailer = require("nodemailer")
 
 // Store OTPs temporarily (in production, use Redis or a database)
 const otpStore = new Map()
 
-// Configure nodemailer with better error handling
-const createTransporter = () => {
-  // Check if required environment variables are set
-  if (!process.env.EMAIL_USER || !process.env.EMAIL_PASSWORD) {
-    console.error("Email credentials are missing. Please check your environment variables.")
-    return null
-  }
-
-  const service = process.env.EMAIL_SERVICE || "gmail"
-
-  try {
-    return nodemailer.createTransport({
-      service: service,
-      auth: {
-        user: process.env.EMAIL_USER,
-        pass: process.env.EMAIL_PASSWORD,
-      },
-      tls: {
-        rejectUnauthorized: false, // Helps with some email providers
-      },
-    })
-  } catch (error) {
-    console.error("Failed to create email transporter:", error)
-    return null
-  }
-}
+const createTransporter = require("../mail")
 
 // Password validation function
 const validatePassword = (password) => {

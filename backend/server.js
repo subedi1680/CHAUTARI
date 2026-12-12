@@ -6,10 +6,9 @@ const dotenv = require("dotenv")
 const cors = require("cors")
 const http = require("http")
 const { Server } = require("socket.io")
-const nodemailer = require("nodemailer")
-const jwt = require("jsonwebtoken") // Add jwt
+const jwt = require("jsonwebtoken")
 
-dotenv.config()
+if (process.env.NODE_ENV !== "production") dotenv.config()
 
 // Connect to MongoDB first, before importing routes
 mongoose
@@ -34,6 +33,8 @@ function startServer() {
 
   const app = express()
   const PORT = process.env.PORT || 5000
+  const guest = process.env.PORTFOLIO_GUEST === "true"
+  const origin = guest ? /^https:\/\/[a-z0-9-]+\.vercel\.app$/ : process.env.FRONTEND_URL || "http://localhost:5173"
 
   // Create HTTP server for socket.io
   const server = http.createServer(app)
@@ -41,7 +42,7 @@ function startServer() {
   // Set up Socket.io
   const io = new Server(server, {
     cors: {
-      origin: "*",
+      origin,
       methods: ["GET", "POST", "DELETE", "PUT"],
       credentials: true,
     },
@@ -50,7 +51,7 @@ function startServer() {
     pingTimeout: 30000,
     pingInterval: 25000,
     upgradeTimeout: 10000,
-    maxHttpBufferSize: 1e8,
+    maxHttpBufferSize: guest ? 8192 : 1e8,
   })
 
   // Make io available globally
@@ -109,17 +110,23 @@ function startServer() {
   // Middlewares
   app.use(
     cors({
-      origin: "*",
+      origin,
       credentials: true,
     }),
   )
-  app.use(express.json({ limit: "50mb" }))
-  app.use(express.urlencoded({ extended: true, limit: "50mb" }))
+  app.use(express.json({ limit: guest ? "8kb" : "50mb" }))
+  app.use(express.urlencoded({ extended: true, limit: guest ? "8kb" : "50mb" }))
+  if (guest) require("./guest").install(app)
 
   // Make io available to routes
   app.use((req, res, next) => {
     req.io = io
     next()
+  })
+
+  app.get("/api/health", (_req, res) => {
+    const ready = mongoose.connection.readyState === 1
+    res.status(ready ? 200 : 503).json({ ready })
   })
 
   // API Routes
