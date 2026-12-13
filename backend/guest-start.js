@@ -23,7 +23,7 @@ async function launch() {
     stdio: 'inherit',
     env: {
       ...process.env, NODE_ENV: 'production', PORTFOLIO_GUEST: 'true',
-      MONGO_URI: uri, JWT_SECRET: randomBytes(48).toString('hex'),
+      MONGO_URI: uri, SESSION_SIGNING_KEY: randomBytes(48).toString('hex'),
 
       FRONTEND_URL: process.env.FRONTEND_URL || 'https://chautarii.vercel.app'
     }

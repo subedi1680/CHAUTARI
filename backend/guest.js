@@ -38,9 +38,13 @@ function install(app) {
   })
   schema.index({guest:1,post:1},{unique:true})
   const Reaction = mongoose.model('GuestReaction', schema)
+  let remaining = 60
+  setInterval(() => { remaining = 60 }, 60000).unref()
   app.post('/api/auth/guest', (_req, res) => {
+    if (remaining <= 0) return res.status(429).set('Retry-After', '60').json({msg:'Try again in a minute.'})
+    remaining--
     const user = { id: randomBytes(16).toString('hex'), username:'Guest' }
-    const token = jwt.sign({ user }, process.env.JWT_SECRET, { expiresIn:'1h', audience:'chautari-guest' })
+    const token = jwt.sign({ user }, process.env.SESSION_SIGNING_KEY, { expiresIn:'1h', audience:'chautari-guest' })
     res.json({ token, user })
   })
   app.use((req,res,next) => {
@@ -48,7 +52,7 @@ function install(app) {
     try {
       const auth = req.get('authorization')
       if (!auth?.startsWith('Bearer ')) return res.sendStatus(401)
-      const decoded = jwt.verify(auth.slice(7), process.env.JWT_SECRET, {algorithms:['HS256'],audience:'chautari-guest'})
+      const decoded = jwt.verify(auth.slice(7), process.env.SESSION_SIGNING_KEY, {algorithms:['HS256'],audience:'chautari-guest'})
       req.guest = decoded.user.id
       req.expires = new Date(decoded.exp * 1000)
       next()

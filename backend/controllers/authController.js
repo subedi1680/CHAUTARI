@@ -2,8 +2,7 @@ const User = require("../models/User")
 const jwt = require("jsonwebtoken")
 const bcrypt = require("bcryptjs")
 
-// Store OTPs temporarily (in production, use Redis or a database)
-const otpStore = new Map()
+const verification = require("../verification")
 
 const createTransporter = require("../mail")
 
@@ -11,7 +10,7 @@ const createTransporter = require("../mail")
 const validatePassword = (password) => {
   // At least 8 characters, 1 uppercase, 1 lowercase, 1 number, 1 special character
   const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/
-  return passwordRegex.test(password)
+  return typeof password === "string" && password.length <= 72 && passwordRegex.test(password)
 }
 
 // @desc    Send OTP to user's email
@@ -20,7 +19,7 @@ const validatePassword = (password) => {
 const sendOtp = async (req, res) => {
   const { email, username, password } = req.body
 
-  if (!email || !username || !password) {
+  if (!verification.validEmail(email) || typeof username !== "string" || !username.trim() || username.length > 80 || !validatePassword(password)) {
     return res.status(400).json({ msg: "Email, username, and password are required" })
   }
 
@@ -44,15 +43,8 @@ const sendOtp = async (req, res) => {
       })
     }
 
-    // Generate a 6-digit OTP
-    const otp = Math.floor(100000 + Math.random() * 900000).toString()
-
-    // Store OTP with expiration (5 minutes)
-    otpStore.set(email, {
-      otp,
-      expiresAt: Date.now() + 5 * 60 * 1000, // 5 minutes
-      userData: { username, password }, // Store user data temporarily
-    })
+    const otp = verification.issue("register", email)
+    if (!otp) return res.status(429).json({ msg: "Please wait before requesting another code." })
 
     // Create transporter for this request
     const transporter = createTransporter()
@@ -62,7 +54,7 @@ const sendOtp = async (req, res) => {
 
     // Send email with OTP
     const mailOptions = {
-      from: `"CHAUTARI" <${process.env.EMAIL_USER}>`,
+      from: `"CHAUTARI" <${process.env.SMTP_USER || process.env.EMAIL_USER}>`,
       to: email,
       subject: "Your OTP for CHAUTARI Registration",
       html: `
@@ -80,8 +72,8 @@ const sendOtp = async (req, res) => {
     try {
       await transporter.sendMail(mailOptions)
       res.status(200).json({ msg: "OTP sent successfully" })
-    } catch (emailError) {
-      console.error("Failed to send email:", emailError)
+    } catch {
+      console.error("Email delivery failed")
       res.status(500).json({ msg: "Failed to send OTP email. Please try again later." })
     }
   } catch (err) {
@@ -96,31 +88,14 @@ const sendOtp = async (req, res) => {
 const verifyOtp = async (req, res) => {
   const { email, otp } = req.body
 
-  if (!email || !otp) {
+  if (!verification.validEmail(email) || !otp) {
     return res.status(400).json({ msg: "Email and OTP are required" })
   }
 
   try {
-    // Check if OTP exists and is valid
-    const otpData = otpStore.get(email)
-
-    if (!otpData) {
-      return res.status(400).json({ msg: "OTP expired or not found. Please request a new one." })
-    }
-
-    if (Date.now() > otpData.expiresAt) {
-      otpStore.delete(email)
-      return res.status(400).json({ msg: "OTP has expired. Please request a new one." })
-    }
-
-    if (otpData.otp !== otp) {
-      return res.status(400).json({ msg: "Invalid OTP. Please try again." })
-    }
-
-    // OTP is valid, delete it from store
-    otpStore.delete(email)
-
-    res.status(200).json({ msg: "OTP verified successfully" })
+    const proof = verification.verify("register", email, otp)
+    if (!proof) return res.status(400).json({ msg: "Invalid or expired code." })
+    res.status(200).json({ msg: "OTP verified successfully", proof })
   } catch (err) {
     console.error("OTP verification error:", err.message)
     res.status(500).json({ msg: "Server Error" })
@@ -134,6 +109,11 @@ const registerUser = async (req, res) => {
   const { username, email, dateOfBirth, password } = req.body
 
   try {
+    if (!verification.validEmail(email) || typeof username !== "string" || !username.trim() ||
+        username.length > 80 || typeof dateOfBirth !== "string" || !Number.isFinite(Date.parse(dateOfBirth)) ||
+        !validatePassword(password) || !verification.consume("register", email, req.body.proof)) {
+      return res.status(400).json({ msg: "Check your details and verify your email again." })
+    }
     // Double-check if user exists (in case someone registered with the same details while OTP was being verified)
     let user = await User.findOne({ $or: [{ email }, { username }] })
 
@@ -165,9 +145,9 @@ const registerUser = async (req, res) => {
 
     await user.save()
 
-    const payload = { user: { id: user.id, username: user.username } }
+    const payload = { user: { id: user.id, username: user.username, version: user.sessionVersion } }
 
-    jwt.sign(payload, process.env.JWT_SECRET, { expiresIn: "1h" }, (err, token) => {
+    jwt.sign(payload, process.env.SESSION_SIGNING_KEY, { expiresIn: "1h" }, (err, token) => {
       if (err) throw err
       res.json({ token, user: { id: user.id, username: user.username } })
     })
@@ -184,6 +164,8 @@ const loginUser = async (req, res) => {
   const { username, password } = req.body
 
   try {
+    if (typeof username !== "string" || typeof password !== "string" || password.length > 256)
+      return res.status(400).json({ msg: "Invalid username or password" })
     const user = await User.findOne({ username })
 
     if (!user) {
@@ -191,7 +173,7 @@ const loginUser = async (req, res) => {
     }
 
     const isMatch = await bcrypt.compare(password, user.password)
-    if (!isMatch) {
+    if (!isMatch || user.isCurrentlyBanned()) {
       return res.status(400).json({ msg: "Invalid username or password" })
     }
 
@@ -202,12 +184,13 @@ const loginUser = async (req, res) => {
     const payload = {
       user: {
         id: user.id,
+        version: user.sessionVersion,
         username: user.username,
         categorySetupCompleted: user.categorySetupCompleted,
       },
     }
 
-    jwt.sign(payload, process.env.JWT_SECRET, { expiresIn: "1h" }, (err, token) => {
+    jwt.sign(payload, process.env.SESSION_SIGNING_KEY, { expiresIn: "1h" }, (err, token) => {
       if (err) throw err
       res.json({
         token,
@@ -230,7 +213,7 @@ const loginUser = async (req, res) => {
 const verifyPassword = async (req, res) => {
   const { password } = req.body
 
-  if (!password) {
+  if (typeof password !== "string" || !password) {
     return res.status(400).json({ msg: "Password is required" })
   }
 
@@ -260,7 +243,7 @@ const verifyPassword = async (req, res) => {
 const forgotPassword = async (req, res) => {
   const { email } = req.body
 
-  if (!email) {
+  if (!verification.validEmail(email)) {
     return res.status(400).json({ msg: "Email is required" })
   }
 
@@ -269,18 +252,11 @@ const forgotPassword = async (req, res) => {
     const user = await User.findOne({ email })
 
     if (!user) {
-      return res.status(404).json({ msg: "No account found with this email" })
+      return res.status(200).json({ msg: "OTP sent successfully to your email" })
     }
 
-    // Generate a 6-digit OTP
-    const otp = Math.floor(100000 + Math.random() * 900000).toString()
-
-    // Store OTP with expiration (5 minutes)
-    otpStore.set(email, {
-      otp,
-      expiresAt: Date.now() + 5 * 60 * 1000, // 5 minutes
-      type: "reset", // Mark this as a reset password OTP
-    })
+    const otp = verification.issue("reset", email)
+    if (!otp) return res.status(429).json({ msg: "Please wait before requesting another code." })
 
     // Create transporter for this request
     const transporter = createTransporter()
@@ -290,7 +266,7 @@ const forgotPassword = async (req, res) => {
 
     // Send email with OTP
     const mailOptions = {
-      from: `"CHAUTARI" <${process.env.EMAIL_USER}>`,
+      from: `"CHAUTARI" <${process.env.SMTP_USER || process.env.EMAIL_USER}>`,
       to: email,
       subject: "Password Reset Request for CHAUTARI",
       html: `
@@ -309,8 +285,8 @@ const forgotPassword = async (req, res) => {
     try {
       await transporter.sendMail(mailOptions)
       res.status(200).json({ msg: "OTP sent successfully to your email" })
-    } catch (emailError) {
-      console.error("Failed to send email:", emailError)
+    } catch {
+      console.error("Email delivery failed")
       res.status(500).json({ msg: "Failed to send OTP email. Please try again later." })
     }
   } catch (err) {
@@ -325,36 +301,14 @@ const forgotPassword = async (req, res) => {
 const verifyResetOtp = async (req, res) => {
   const { email, otp } = req.body
 
-  if (!email || !otp) {
+  if (!verification.validEmail(email) || !otp) {
     return res.status(400).json({ msg: "Email and OTP are required" })
   }
 
   try {
-    // Check if OTP exists and is valid
-    const otpData = otpStore.get(email)
-
-    if (!otpData) {
-      return res.status(400).json({ msg: "OTP expired or not found. Please request a new one." })
-    }
-
-    if (Date.now() > otpData.expiresAt) {
-      otpStore.delete(email)
-      return res.status(400).json({ msg: "OTP has expired. Please request a new one." })
-    }
-
-    if (otpData.otp !== otp) {
-      return res.status(400).json({ msg: "Invalid OTP. Please try again." })
-    }
-
-    // OTP is valid, but don't delete it yet as we'll need it for the reset password step
-    // Just update the expiration time to give the user more time to reset their password
-    otpStore.set(email, {
-      ...otpData,
-      expiresAt: Date.now() + 10 * 60 * 1000, // 10 more minutes
-      verified: true,
-    })
-
-    res.status(200).json({ msg: "OTP verified successfully" })
+    const proof = verification.verify("reset", email, otp)
+    if (!proof) return res.status(400).json({ msg: "Invalid or expired code." })
+    res.status(200).json({ msg: "OTP verified successfully", proof })
   } catch (err) {
     console.error("OTP verification error:", err.message)
     res.status(500).json({ msg: "Server Error" })
@@ -365,29 +319,9 @@ const verifyResetOtp = async (req, res) => {
 // @route   POST /api/auth/reset-password
 // @access  Public
 const resetPassword = async (req, res) => {
-  const { email, otp, newPassword } = req.body
-
-  if (!email || !otp || !newPassword) {
-    return res.status(400).json({ msg: "Email, OTP, and new password are required" })
-  }
-
+  const { email, proof, newPassword } = req.body
   try {
-    // Check if OTP exists, is valid, and has been verified
-    const otpData = otpStore.get(email)
-
-    if (!otpData || !otpData.verified) {
-      return res.status(400).json({ msg: "Invalid or unverified OTP. Please restart the password reset process." })
-    }
-
-    if (Date.now() > otpData.expiresAt) {
-      otpStore.delete(email)
-      return res.status(400).json({ msg: "OTP has expired. Please restart the password reset process." })
-    }
-
-    if (otpData.otp !== otp) {
-      return res.status(400).json({ msg: "Invalid OTP. Please try again." })
-    }
-
+    if (!verification.validEmail(email)) return res.sendStatus(400)
     // Validate password strength
     if (!validatePassword(newPassword)) {
       return res.status(400).json({
@@ -395,6 +329,9 @@ const resetPassword = async (req, res) => {
       })
     }
 
+    if (!verification.consume("reset", email, proof)) {
+      return res.status(400).json({ msg: "Verify your email again to reset your password." })
+    }
     // Find the user and update their password
     const user = await User.findOne({ email })
 
@@ -407,11 +344,11 @@ const resetPassword = async (req, res) => {
     const hashedPassword = await bcrypt.hash(newPassword, salt)
 
     // Update the user's password
+    user.sessionVersion = (user.sessionVersion || 0) + 1
     user.password = hashedPassword
     await user.save()
 
-    // Delete the OTP from store
-    otpStore.delete(email)
+    global.io?.in(user.id).disconnectSockets(true)
 
     res.status(200).json({ msg: "Password reset successful. You can now login with your new password." })
   } catch (err) {

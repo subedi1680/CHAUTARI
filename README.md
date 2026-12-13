@@ -1,6 +1,15 @@
 
 # CHAUTARI
 
+## Running securely
+
+The Docker entrypoint runs the portfolio demo with a disposable loopback database and an ephemeral signing key. The Vercel build loads only the guest UI. No real accounts or mail credentials are needed.
+
+For an account deployment, use Node 22.12 or later. Install dependencies with `npm ci` in both backend and frontend. In the backend, configure a fresh `SESSION_SIGNING_KEY` from at least 32 random bytes, `MONGO_URI`, `FRONTEND_URL`, `SMTP_HOST`, `SMTP_USER`, and `SMTP_PASS` through the environment. Never reuse credentials from Git history. Changing the signing key signs out existing sessions. Production ignores local dotenv files.
+
+Run `node --test security.test.js` in backend for verification and session regression tests. Verification codes and proofs live in one process and expire on restart. Use a shared store with atomic consumption before scaling the account API across instances.
+
+
 CHAUTARI is a web application designed to support community discussions and content sharing. Drawing inspiration from traditional Nepali gathering spaces, this platform fosters meaningful interactions, collaboration, and knowledge sharing. It provides a user-friendly, secure, and efficient environment for users to start and join conversations, share multimedia posts, and interact in real-time.
 
 ---

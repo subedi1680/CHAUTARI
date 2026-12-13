@@ -166,6 +166,7 @@ function Register() {
         body: JSON.stringify({
           ...formData,
           dateOfBirth: formattedDOB,
+          proof: verifyData.proof,
         }),
       })
 

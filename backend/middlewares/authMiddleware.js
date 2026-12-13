@@ -1,6 +1,14 @@
 const jwt = require("jsonwebtoken")
 
-const authMiddleware = (req, res, next) => {
+const User = require("../models/User")
+
+async function currentUser(identity) {
+  if (!identity?.id || !Number.isInteger(identity.version)) return null
+  const user = await User.findById(identity.id).select("sessionVersion isBanned banExpiresAt")
+  return user && !user.isCurrentlyBanned() && identity.version === user.sessionVersion ? user : null
+}
+
+const authMiddleware = async (req, res, next) => {
   const authHeader = req.headers.authorization
 
   if (!authHeader || !authHeader.startsWith("Bearer ")) {
@@ -10,8 +18,8 @@ const authMiddleware = (req, res, next) => {
   const token = authHeader.split(" ")[1]
 
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ["HS256"] })
-    if (!decoded.user?.id) return res.sendStatus(401)
+    const decoded = jwt.verify(token, process.env.SESSION_SIGNING_KEY, { algorithms: ["HS256"] })
+    if (!(await currentUser(decoded.user))) return res.sendStatus(401)
     req.user = decoded.user
     next()
   } catch (err) {
@@ -20,3 +28,4 @@ const authMiddleware = (req, res, next) => {
 }
 
 module.exports = authMiddleware
+module.exports.currentUser = currentUser

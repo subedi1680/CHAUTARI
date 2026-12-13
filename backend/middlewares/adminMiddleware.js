@@ -11,7 +11,7 @@ const adminAuth = async (req, res, next) => {
 
   try {
     // Verify token
-    const decoded = jwt.verify(token, process.env.JWT_SECRET, { algorithms:["HS256"] })
+    const decoded = jwt.verify(token, process.env.SESSION_SIGNING_KEY, { algorithms:["HS256"] })
     if (!decoded.admin?.id) return res.sendStatus(401)
 
     // Check if admin exists and is active

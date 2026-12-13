@@ -13,7 +13,7 @@ const upload = multer({
   storage,
   limits: { fileSize: 5 * 1024 * 1024 }, // 5MB limit
   fileFilter: (req, file, cb) => {
-    if (file.mimetype.startsWith("image/")) {
+    if (["image/png", "image/jpeg", "image/webp", "image/gif"].includes(file.mimetype)) {
       cb(null, true)
     } else {
       cb(new Error("Only image files are allowed"), false)
@@ -35,10 +35,11 @@ router.delete("/avatar", authMiddleware, removeUserAvatar)
 
 // Route to update user categories (after the user selects categories)
 router.put("/:id/categories", authMiddleware, async (req, res) => {
+  if (req.params.id !== req.user.id) return res.sendStatus(403)
   const { categories } = req.body
 
   // Validate that at least one category is selected
-  if (!categories || categories.length === 0) {
+  if (!Array.isArray(categories) || !categories.length || categories.length > 100 || categories.some(c => typeof c !== "string" || c.length > 100)) {
     return res.status(400).json({ msg: "At least one category must be selected" })
   }
 
@@ -107,7 +108,7 @@ router.put("/:id/password", authMiddleware, async (req, res) => {
   const { currentPassword, newPassword } = req.body
 
   // Validate input
-  if (!currentPassword || !newPassword) {
+  if (typeof currentPassword !== "string" || typeof newPassword !== "string" || newPassword.length > 72) {
     return res.status(400).json({ msg: "Current password and new password are required" })
   }
 
@@ -135,8 +136,9 @@ router.put("/:id/password", authMiddleware, async (req, res) => {
     // Hash new password
     const salt = await bcrypt.genSalt(10)
     user.password = await bcrypt.hash(newPassword, salt)
-
+    user.sessionVersion = (user.sessionVersion || 0) + 1
     await user.save()
+    global.io?.in(user.id).disconnectSockets(true)
 
     res.status(200).json({ msg: "Password updated successfully" })
   } catch (error) {

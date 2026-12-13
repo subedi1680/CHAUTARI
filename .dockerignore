@@ -8,3 +8,4 @@ backend/tests
 backend/coverage
 backend/.git
 backend/*.log
+backend/*.test.js

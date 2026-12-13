@@ -13,6 +13,7 @@ function ForgotPassword() {
   const [otp, setOtp] = useState("")
   const [newPassword, setNewPassword] = useState("")
   const [confirmPassword, setConfirmPassword] = useState("")
+  const [proof, setProof] = useState("")
   const [step, setStep] = useState(1) // 1: Email, 2: OTP, 3: New Password
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
@@ -103,6 +104,7 @@ function ForgotPassword() {
       }
 
       setSuccessMessage("OTP verified successfully. Please set your new password.")
+      setProof(data.proof)
       setStep(3) // Move to password reset step
     } catch (err) {
       setError(err.message)
@@ -139,7 +141,7 @@ function ForgotPassword() {
       const response = await fetch(`${API_BASE_URL}/api/auth/reset-password`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, otp, newPassword }),
+        body: JSON.stringify({ email, proof, newPassword }),
       })
 
       const data = await response.json()

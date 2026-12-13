@@ -2,8 +2,7 @@ const Admin = require("../models/Admin")
 const Post = require("../models/Post")
 const jwt = require("jsonwebtoken")
 
-// Store OTPs temporarily (in production, use Redis or a database)
-const otpStore = new Map()
+const verification = require("../verification")
 
 const createTransporter = require("../mail")
 
@@ -13,7 +12,7 @@ const createTransporter = require("../mail")
 const sendAdminOtp = async (req, res) => {
   const { email } = req.body
 
-  if (!email) {
+  if (!verification.validEmail(email)) {
     return res.status(400).json({ msg: "Email is required" })
   }
 
@@ -22,17 +21,11 @@ const sendAdminOtp = async (req, res) => {
     const admin = await Admin.findOne({ email, active: true })
 
     if (!admin) {
-      return res.status(404).json({ msg: "Admin not found or inactive" })
+      return res.status(200).json({ msg: "OTP sent successfully" })
     }
 
-    // Generate a 6-digit OTP
-    const otp = Math.floor(100000 + Math.random() * 900000).toString()
-
-    // Store OTP with expiration (5 minutes)
-    otpStore.set(email, {
-      otp,
-      expiresAt: Date.now() + 5 * 60 * 1000, // 5 minutes
-    })
+    const otp = verification.issue("admin", email)
+    if (!otp) return res.status(429).json({ msg: "Please wait before requesting another code." })
 
     // Create transporter for this request
     const transporter = createTransporter()
@@ -42,7 +35,7 @@ const sendAdminOtp = async (req, res) => {
 
     // Send email with OTP
     const mailOptions = {
-      from: `"CHAUTARI Admin" <${process.env.EMAIL_USER}>`,
+      from: `"CHAUTARI Admin" <${process.env.SMTP_USER || process.env.EMAIL_USER}>`,
       to: email,
       subject: "Your OTP for CHAUTARI Admin Login",
       html: `
@@ -60,8 +53,8 @@ const sendAdminOtp = async (req, res) => {
     try {
       await transporter.sendMail(mailOptions)
       res.status(200).json({ msg: "OTP sent successfully" })
-    } catch (emailError) {
-      console.error("Failed to send email:", emailError)
+    } catch {
+      console.error("Email delivery failed")
       res.status(500).json({ msg: "Failed to send OTP email. Please try again later." })
     }
   } catch (err) {
@@ -76,31 +69,14 @@ const sendAdminOtp = async (req, res) => {
 const verifyAdminOtp = async (req, res) => {
   const { email, otp } = req.body
 
-  if (!email || !otp) {
+  if (!verification.validEmail(email) || !otp) {
     return res.status(400).json({ msg: "Email and OTP are required" })
   }
 
   try {
-    // Check if OTP exists and is valid
-    const otpData = otpStore.get(email)
+    const proof = verification.verify("admin", email, otp)
+    if (!proof) return res.status(400).json({ msg: "Invalid or expired code." })
 
-    if (!otpData) {
-      return res.status(400).json({ msg: "OTP expired or not found. Please request a new one." })
-    }
-
-    if (Date.now() > otpData.expiresAt) {
-      otpStore.delete(email)
-      return res.status(400).json({ msg: "OTP has expired. Please request a new one." })
-    }
-
-    if (otpData.otp !== otp) {
-      return res.status(400).json({ msg: "Invalid OTP. Please try again." })
-    }
-
-    // OTP is valid, delete it from store
-    otpStore.delete(email)
-
-    // Find admin in database
     const admin = await Admin.findOne({ email, active: true })
 
     if (!admin) {
@@ -120,7 +96,7 @@ const verifyAdminOtp = async (req, res) => {
       },
     }
 
-    jwt.sign(payload, process.env.JWT_SECRET, { expiresIn: "1h" }, (err, token) => {
+    jwt.sign(payload, process.env.SESSION_SIGNING_KEY, { expiresIn: "1h" }, (err, token) => {
       if (err) throw err
       res.json({
         token,

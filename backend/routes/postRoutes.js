@@ -14,7 +14,11 @@ const multer = require("multer")
 
 const router = express.Router()
 const storage = multer.memoryStorage()
-const upload = multer({ storage })
+const upload = multer({
+  storage,
+  limits: { fileSize: 5 * 1024 * 1024, files: 1, fields: 20 },
+  fileFilter: (_req, file, cb) => cb(null, ["image/png", "image/jpeg", "image/webp", "image/gif"].includes(file.mimetype))
+})
 
 router.post("/", authMiddleware, upload.single("coverImage"), createPost)
 router.get("/", getPosts)
