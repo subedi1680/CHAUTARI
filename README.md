@@ -1,5 +1,23 @@
-
 # CHAUTARI
+
+A community forum inspired by Nepal’s traditional gathering places. Filter discussions by topic, follow a conversation and react to posts.
+
+**[Live demo](https://chautarii.vercel.app/)** · [Case study](https://www.subedirajan.com.np/projects/chautari/)
+
+![React](https://img.shields.io/badge/React-252943?style=flat&logo=react&logoColor=white) ![Node.js](https://img.shields.io/badge/Node.js-252943?style=flat&logo=nodedotjs&logoColor=white) ![Express](https://img.shields.io/badge/Express-252943?style=flat&logo=express&logoColor=white) ![MongoDB](https://img.shields.io/badge/MongoDB-252943?style=flat&logo=mongodb&logoColor=white) ![Socket.IO](https://img.shields.io/badge/Socket.IO-252943?style=flat&logo=socketdotio&logoColor=white)
+
+![The discussion feed and topic sidebar](docs/screenshots/chautari-feed.webp)
+
+## Try it
+
+1. Browse **All discussions** and open a thread to read its replies.
+2. Choose **Travel & Places**, react to a post and clear the filter.
+
+The public feed uses fictional discussions and temporary guest reactions. Allow about a minute if the free server is waking up. The full account version also supports multimedia posts and real-time notifications.
+
+| Threaded replies | Topic filter |
+| --- | --- |
+| ![Threaded replies](docs/screenshots/chautari-thread.webp) | ![Topic filter](docs/screenshots/chautari-topics.webp) |
 
 ## Running securely
 
@@ -9,53 +27,10 @@ For an account deployment, use Node 22.12 or later. Install dependencies with `n
 
 Run `node --test security.test.js` in backend for verification and session regression tests. Verification codes and proofs live in one process and expire on restart. Use a shared store with atomic consumption before scaling the account API across instances.
 
+## Team and acknowledgments
 
-CHAUTARI is a web application designed to support community discussions and content sharing. Drawing inspiration from traditional Nepali gathering spaces, this platform fosters meaningful interactions, collaboration, and knowledge sharing. It provides a user-friendly, secure, and efficient environment for users to start and join conversations, share multimedia posts, and interact in real-time.
-
----
-
-## Features
-
-- **User-Friendly Interface**: Simple and intuitive navigation for a seamless user experience.
-- **Real-Time Updates**: Instant notifications and updates for active engagement.
-- **Efficient Content Management**: Organized sorting and categorization for easy access.
-- **Multimedia Support**: Post and share images, videos, and other media formats.
-- **Privacy and Security**: Ensures safe communication with robust privacy measures.
-- **Community Focus**: Encourages collaborative interactions and knowledge sharing.
-
----
-
-## Technologies Used
-
-- **Frontend**: React.js
-- **Backend**: Node.js, Express.js
-- **Database**: MongoDB
-- **Development Tools**: Visual Studio Code
-- **Version Control**: GitHub
-
----
-
-## Objectives
-
-- Provide a secure and engaging platform for community discussions.
-- Promote knowledge sharing and collaboration in a user-friendly environment.
-- Address issues of inefficient content organization, poor user interfaces, and privacy concerns present in existing platforms.
-
----
+Built by Rajan Subedi, Samundra Subedi and Sandesh Lamsal at Gandaki College of Engineering and Science, Lamachaur, Kaski, Nepal, under the supervision of Er. Tara Bahadur Thapa.
 
 ## License
 
-© 2024 Rajan Subedi, Samundra Subedi, Sandesh Lamsal. All rights reserved.
-
-This project is licensed under the terms of the MIT license. See the [LICENSE](LICENSE) file for details.
-
----
-
-## Acknowledgments
-
-- **Supervisor**: Er. Tara Bahadur Thapa
-- **Institution**: Gandaki College of Engineering and Science, Lamachaur, Kaski, Nepal
-
---- 
-
-This simplified version is ready to go! Let me know if you'd like further edits.
+[MIT](LICENSE) © 2024 Rajan Subedi, Samundra Subedi and Sandesh Lamsal.

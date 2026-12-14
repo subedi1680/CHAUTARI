@@ -44,4 +44,9 @@ h3{font-size:clamp(23px,2vw,29px);margin:19px 0 9px}
 @media(max-width:1020px){.welcome{background-size:49% auto}.layout{grid-template-columns:210px minmax(0,1fr)}}
 @media(max-width:800px){.layout{display:block}aside{position:static}aside h2{display:none}.topics{display:flex;overflow:auto}.topics button{flex:none}aside p{padding:0;border:none;margin:12px 0 22px}.welcome{background-size:auto 126px;padding:30px 20px 123px;margin:20px 0}.welcome p{max-width:290px}}
 @media(max-width:610px){nav{flex-wrap:wrap;gap:10px;padding:14px 0}label{order:1;width:100%}article{padding:19px 16px 13px}.category{font-size:12px;padding:5px 9px}.actions{gap:1px}.actions button{font-size:13px;padding:7px;gap:5px}.logo{font-size:19px}}
+.startup{display:grid;justify-items:center;gap:8px;text-align:center}
+.startup strong{color:var(--green);font-size:16px}
+.startup span{max-width:44ch;font-size:15px;text-wrap:balance}
+.startup::before{content:"";width:18px;height:18px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--green);animation:wake 1s linear infinite}
+@keyframes wake{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}

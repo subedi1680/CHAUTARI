@@ -30,20 +30,31 @@ export default function Feed() {
   const [query,setQuery] = useState('')
   const [error,setError] = useState('')
   const [loading,setLoading] = useState(true)
+  const [waking,setWaking] = useState(false)
   const [busy,setBusy] = useState(false)
   const [expanded,setExpanded] = useState('')
   const [comments,setComments] = useState({})
   const [reactions,setReactions] = useState({})
   useEffect(() => {
+    const controller = new AbortController()
+    const { signal } = controller
     async function load() {
-      const list = await api('posts')
+      const list = await api('posts', { signal })
       setPosts(list)
       if (sessionStorage.getItem(key)) {
-        try { setReactions(await api('reactions')) }
+        try { setReactions(await api('reactions', { signal })) }
         catch (err) { if(sessionStorage.getItem(key)) throw err }
       }
     }
-    load().catch(err=>setError(err.message)).finally(()=>setLoading(false))
+    const notice = setTimeout(() => setWaking(true), 2500)
+    const timeout = setTimeout(() => controller.abort(), 75000)
+    function clearTimers() {
+      clearTimeout(notice)
+      clearTimeout(timeout)
+    }
+    load().catch(() => setError('The feed hasn’t loaded. Please try again in a moment.'))
+      .finally(() => { clearTimers(); setLoading(false) })
+    return () => { clearTimers(); controller.abort() }
   },[])
   async function toggle(id) {
     setError('')
@@ -96,7 +107,10 @@ export default function Feed() {
         <section>
           <div className="heading"><h2>{topic}</h2><span role="status">{!loading && filtered.length+' posts'}</span></div>
           {error && <p role="alert">{error} <button onClick={()=>location.reload()}>Retry</button></p>}
-          {loading && <p className="notice" role="status">Opening the feed… The server can take a minute to start.</p>}
+          {loading && <div className="notice startup" role="status" aria-atomic="true">
+            <strong>Opening the feed…</strong>
+            {waking && <span>The free demo server may be waking up. Discussions will appear here automatically, usually within a minute.</span>}
+          </div>}
           {!loading && !filtered.length && !error && <div className="notice">No discussions found. <button onClick={clear}>Show all discussions</button></div>}
           {filtered.map(post=>{
             const id=post._id || post.id
